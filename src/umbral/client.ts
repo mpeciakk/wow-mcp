@@ -2,10 +2,9 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { formatTime } from "../format.ts";
-import { USER_AGENT } from "../version.ts";
+import { fetchJson } from "../http.ts";
 
 const BASE_URL = "https://umbralmarket.com/api/forever/v1";
-const TIMEOUT_MS = 15_000;
 const HOUR_S = 3600;
 const DAY_S = 86_400;
 const MIN_REFETCH_S = 600;
@@ -48,19 +47,6 @@ async function writeEntry(path: string, entry: Entry) {
   await rename(temporary, path);
 }
 
-async function download(url: string): Promise<{ body: unknown } | { status: string }> {
-  try {
-    const response = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT, "Accept-Encoding": "gzip" },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!response.ok) return { status: `HTTP ${response.status}` };
-    return { body: await response.json() };
-  } catch (e) {
-    return { status: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network error" };
-  }
-}
-
 const inFlight = new Map<string, Promise<Cached<unknown>>>();
 
 function get<T>(path: string, expiry: Expiry): Promise<Cached<T>> {
@@ -77,7 +63,7 @@ async function load(url: string, expiry: Expiry): Promise<Cached<unknown>> {
   const file = cachePath(url);
   const cached = await readEntry(file);
   if (cached && nowS() < expiry(cached.body, cached.fetchedAt)) return { body: cached.body };
-  const result = await download(url);
+  const result = await fetchJson(url);
   if ("body" in result) {
     await writeEntry(file, { url, fetchedAt: nowS(), body: result.body });
     return { body: result.body };
