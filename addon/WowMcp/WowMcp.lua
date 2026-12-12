@@ -107,12 +107,36 @@ local function questObjectives(questID)
   return out
 end
 
+local function rulesetRealm()
+  local function active(rule)
+    return C_GameRules.IsGameRuleActive(Enum.GameRule[rule])
+  end
+  local pvp, rp = active("PvPRuleset"), active("RPRuleset")
+  if pvp and rp then
+    return "Roleplay PvP"
+  elseif pvp then
+    return "PvP"
+  elseif rp then
+    return "Roleplay"
+  elseif active("HardcoreRuleset") then
+    return "Hardcore"
+  end
+  return "PvE"
+end
+
+local function realmName()
+  if RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then
+    return rulesetRealm()
+  end
+  return GetRealmName()
+end
+
 local collect = {}
 
 function collect.basics()
   return {
     name = call(UnitName, "player"),
-    realm = call(GetRealmName),
+    realm = call(realmName),
     level = call(UnitLevel, "player"),
     class = call(UnitClass, "player"),
     race = call(UnitRace, "player"),
@@ -271,13 +295,6 @@ function HANDLERS.GET_ITEM_INFO_RECEIVED(id)
     awaitingItemInfo[id] = nil
     mark({ "bags", "bank" })
   end
-end
-
-function HANDLERS.PLAYER_LOGOUT()
-  for _, section in ipairs(CHARACTER_SECTIONS) do
-    dirty[section] = true
-  end
-  flush()
 end
 
 local frame = CreateFrame("Frame")

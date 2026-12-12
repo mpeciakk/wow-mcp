@@ -44,7 +44,7 @@ test("lookup_quest(sharptalon) gives quest 2 as in spec 3.3", () => {
       "- Requires one of: The Ashenvale Hunt [6383]",
     ].join("\n"),
   );
-  assert.deepEqual(questFinisher(db, 2), { name: "Senani Thunderheart [12696]", zone: "Ashenvale" });
+  assert.deepEqual(questFinisher(db, 2), { name: "Senani Thunderheart", ref: "Senani Thunderheart [12696]", zone: "Ashenvale" });
 });
 
 test("lookup_npc and lookup_item read table fields, including a chunked one", () => {

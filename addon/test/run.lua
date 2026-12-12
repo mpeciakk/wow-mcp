@@ -51,6 +51,8 @@ local function load()
     events = {},
     uncached = {},
     failing = {},
+    regional = true,
+    rules = {},
     slots = {
       [BACKPACK] = { size = 16, items = { [1] = itemInfo(3371, 5, false), [2] = itemInfo(12360, 1, true) } },
       [REAGENT_BAG] = { size = 0, items = {} },
@@ -65,7 +67,10 @@ local function load()
     end
   end
 
-  Enum = { BagIndex = { Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3, Bag_4 = 4, ReagentBag = REAGENT_BAG } }
+  Enum = {
+    BagIndex = { Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3, Bag_4 = 4, ReagentBag = REAGENT_BAG },
+    GameRule = { PvPRuleset = 1, RPRuleset = 2, HardcoreRuleset = 3 },
+  }
   for tab = 1, 9 do
     Enum.BagIndex["CharacterBankTab_" .. tab] = FIRST_BANK_TAB + tab - 1
   end
@@ -81,7 +86,9 @@ local function load()
     return frame
   end
   UnitName = api("UnitName", function() return "Ana Example", nil end)
-  GetRealmName = api("GetRealmName", function() return "PvE" end)
+  GetRealmName = api("GetRealmName", function() return "" end)
+  RegionalUniqueNamesEnabled = function() return game.regional end
+  C_GameRules = { IsGameRuleActive = api("IsGameRuleActive", function(rule) return game.rules[rule] == true end) }
   UnitLevel = api("UnitLevel", function() return 30 + game.gen end)
   UnitClass = api("UnitClass", function() return "Warrior", "WARRIOR", 1 end)
   UnitRace = api("UnitRace", function() return "Human", "Human", 1 end)
@@ -140,7 +147,9 @@ local function load()
 end
 
 local function fire(event, ...)
-  game.onEvent(event, ...)
+  if game.events[event] then
+    game.onEvent(event, ...)
+  end
 end
 
 local function runTimers()
@@ -182,7 +191,7 @@ tests["registers exactly the events from spec 4.1"] = function()
     ADDON_LOADED = true, PLAYER_ENTERING_WORLD = true, PLAYER_MONEY = true, PLAYER_XP_UPDATE = true,
     PLAYER_LEVEL_UP = true, SKILL_LINES_CHANGED = true, PLAYER_EQUIPMENT_CHANGED = true,
     BAG_UPDATE_DELAYED = true, QUEST_LOG_UPDATE = true, BANKFRAME_OPENED = true, BANKFRAME_CLOSED = true,
-    PLAYERBANKSLOTS_CHANGED = true, BAG_UPDATE = true, PLAYER_REGEN_ENABLED = true, PLAYER_LOGOUT = true,
+    PLAYERBANKSLOTS_CHANGED = true, BAG_UPDATE = true, PLAYER_REGEN_ENABLED = true,
     GET_ITEM_INFO_RECEIVED = true,
   })
 end
@@ -217,7 +226,6 @@ tests["each event refreshes exactly its sections"] = function()
     BAG_UPDATE_DELAYED = { "bags" },
     QUEST_LOG_UPDATE = { "quests" },
     PLAYER_REGEN_ENABLED = CHARACTER_SECTIONS,
-    PLAYER_LOGOUT = CHARACTER_SECTIONS,
     PLAYERBANKSLOTS_CHANGED = {},
     BAG_UPDATE = {},
   }
@@ -234,11 +242,14 @@ tests["each event refreshes exactly its sections"] = function()
   end
 end
 
-tests["PLAYER_LOGOUT collects without waiting for a timer"] = function()
+tests["logout does not overwrite the snapshot with the empty values the API returns then"] = function()
   login()
-  game.money = 5
+  local before = copy(WowMcpCharDB)
+  game.money = 0
+  game.now = game.now + 60
   fire("PLAYER_LOGOUT")
-  check("money", WowMcpCharDB.basics.money, 5)
+  runTimers()
+  check("after logout", WowMcpCharDB, before)
 end
 
 tests["bank: collected only while open, nil until a tab is scanned"] = function()
@@ -348,6 +359,35 @@ tests["a section that cannot be read keeps its previous value"] = function()
   fire("PLAYER_ENTERING_WORLD")
   runTimers()
   check("changed", changedSections(before, WowMcpCharDB), { "basics", "gear" })
+end
+
+tests["realm: Umbral Market house label from the ruleset when realm names are regional"] = function()
+  local cases = {
+    { rules = {}, realm = "PvE" },
+    { rules = { [1] = true }, realm = "PvP" },
+    { rules = { [2] = true }, realm = "Roleplay" },
+    { rules = { [1] = true, [2] = true }, realm = "Roleplay PvP" },
+    { rules = { [3] = true }, realm = "Hardcore" },
+  }
+  for _, case in ipairs(cases) do
+    load()
+    game.rules = case.rules
+    fire("PLAYER_ENTERING_WORLD")
+    runTimers()
+    check("realm " .. case.realm, WowMcpCharDB.basics.realm, case.realm)
+  end
+
+  load()
+  game.regional = false
+  fire("PLAYER_ENTERING_WORLD")
+  runTimers()
+  check("realm without regional names", WowMcpCharDB.basics.realm, "")
+
+  load()
+  game.failing.IsGameRuleActive = true
+  fire("PLAYER_ENTERING_WORLD")
+  runTimers()
+  check("realm when the ruleset cannot be read", WowMcpCharDB.basics.realm, nil)
 end
 
 tests["saved data of another version is replaced"] = function()

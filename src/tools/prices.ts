@@ -2,29 +2,53 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { formatMoney, formatTime } from "../format.ts";
 import { loadCharacters, selectCharacter } from "../game/characters.ts";
+import { bankItems, groupItems, NO_BANK, snapshotLine, type Position } from "./character.ts";
 import { region } from "../game/files.ts";
-import { ATTRIBUTION, craftProfits, describePrice, findHouse, itemLink, itemName, noItemText, priceRows, resolveItem } from "../pricing.ts";
+import { ATTRIBUTION, craftProfits, describePrice, findHouse, itemLink, itemName, noItemText, positionValue, priceRows, resolveItem, rowFor, type PriceRow } from "../pricing.ts";
 import { questie } from "../questie/db.ts";
 import { umbral } from "../umbral/client.ts";
 
 const MAX_ITEMS = 50;
 const DEFAULT_CRAFT_LIMIT = 20;
+const DEFAULT_VALUE_LIMIT = 20;
 const character = z.string().optional().describe("Character whose realm and faction pick the auction house; default: the latest snapshot");
 
 export async function market(characterQuery?: string) {
   const { dir, characters } = await loadCharacters();
-  const basics = selectCharacter(characters, characterQuery).db.basics ?? {};
+  const selected = selectCharacter(characters, characterQuery);
+  const basics = selected.db.basics ?? {};
   const reg = await region(dir);
   const houses = await umbral.houses(reg);
   const house = findHouse(houses.body, String(basics.realm), String(basics.faction));
   const items = await umbral.items(reg, house.set, house.faction);
   return {
+    character: selected,
     region: reg,
     house,
     byId: priceRows(items.body),
     header: `Auction house: ${house.label} ${house.faction} (house ${house.house}), scan ${formatTime(items.body.ts)}.`,
     notes: [houses.note, items.note].filter((note): note is string => note !== undefined),
   };
+}
+
+export function inventoryValueLines(positions: Position[], byId: Map<number, PriceRow[]>, limit: number, bankMissing: boolean): string[] {
+  const valued = positions.map((p) => ({ p, ...positionValue(p.count, p.bound, p.sell, rowFor(byId, p.id, p.link)?.mkt) }));
+  const sum = (key: "ah" | "vendor") => valued.reduce((total, v) => total + (v[key] ?? 0), 0);
+  const noAuction = valued.filter((v) => v.ah === undefined && !v.p.bound).length;
+  const noVendor = valued.filter((v) => v.vendor === undefined).length;
+  const top = valued
+    .filter((v) => v.ah !== undefined || v.vendor !== undefined)
+    .sort((a, b) => (b.ah ?? 0) - (a.ah ?? 0) || (b.vendor ?? 0) - (a.vendor ?? 0))
+    .slice(0, limit)
+    .map(({ p, ah, vendor }) => `- ${itemLink(p.name, p.id)} x${p.count}: AH ${ah === undefined ? (p.bound ? "bound" : "no price") : formatMoney(ah)}, vendor ${vendor === undefined ? "no price" : formatMoney(vendor)}`);
+  return [
+    `Auction house value: ${formatMoney(sum("ah"))}`,
+    `Vendor value: ${formatMoney(sum("vendor"))}`,
+    `Positions without an auction price: ${noAuction}; without a vendor price: ${noVendor}.`,
+    ...(bankMissing ? [NO_BANK] : []),
+    `Most valuable ${top.length}:`,
+    ...top,
+  ];
 }
 
 export const priceFooter = (notes: string[]) => [...notes, ATTRIBUTION].join("\n");
@@ -84,6 +108,20 @@ export function registerPriceTools(server: McpServer) {
         blocks.push([`${itemLink(itemName(m.byId, id, names.name(id)), id)}, ${period}, ${history.body.res} points (time | minp | mkt | qty):`, ...rows, summary].join("\n"));
       }
       return text([m.header, ...blocks, priceFooter(notes)].join("\n\n"));
+    },
+  );
+
+  server.registerTool(
+    "inventory_value",
+    {
+      description: "Value of the character's bags (and bank) at auction house prices (mkt, no AH cut; bound items excluded) and at a vendor, with the most valuable positions.",
+      inputSchema: { character, include_bank: z.boolean().default(true), limit: z.number().int().min(1).default(DEFAULT_VALUE_LIMIT) },
+    },
+    async ({ character, include_bank, limit }) => {
+      const m = await market(character);
+      const db = m.character.db;
+      const items = [...groupItems(db.bags), ...(include_bank ? groupItems(bankItems(m.character)) : [])];
+      return text([snapshotLine(db.taken_at ?? 0), m.header, ...inventoryValueLines(items, m.byId, limit, include_bank && db.bank === undefined), priceFooter(m.notes)].join("\n"));
     },
   );
 

@@ -46,11 +46,11 @@ function zoneOf(db: Questie, entity: "Npc" | "Object", id: number): string | und
   return zone === undefined ? undefined : db.zoneName(zone);
 }
 
-export function questFinisher(db: Questie, questId: number): { name: string; zone?: string } | undefined {
+export function questFinisher(db: Questie, questId: number): { name: string; ref: string; zone?: string } | undefined {
   const by = db.field("Quest", questId, QUEST.finishedBy);
   for (const [position, entity] of [[1, "Npc"], [2, "Object"]] as const) {
     const id = ids(at(by, position))[0];
-    if (id !== undefined) return { name: ref(db, entity, id), zone: zoneOf(db, entity, id) };
+    if (id !== undefined) return { name: db.name(entity, id) ?? `[${id}]`, ref: ref(db, entity, id), zone: zoneOf(db, entity, id) };
   }
   return undefined;
 }
@@ -82,7 +82,7 @@ export function describeQuest(db: Questie, id: number): string {
     ["Level", levelText(num(field(QUEST.level)), num(field(QUEST.requiredLevel)))],
     ["Zone", zone === undefined ? undefined : db.zoneName(zone)],
     ["Started by", starters],
-    ["Turn in", finisher && finisher.name + (finisher.zone ? ` (${finisher.zone})` : "")],
+    ["Turn in", finisher && finisher.ref + (finisher.zone ? ` (${finisher.zone})` : "")],
     ["Objectives", Array.isArray(objectives) ? objectives.join(" ") : undefined],
     ["Requires all of", list(db, "Quest", ids(field(QUEST.preQuestGroup)))],
     ["Requires one of", list(db, "Quest", ids(field(QUEST.preQuestSingle)))],
