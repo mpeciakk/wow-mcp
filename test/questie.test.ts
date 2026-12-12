@@ -93,9 +93,14 @@ test("zone names from zones.lua; unknown and negative ids", () => {
   assert.equal(db.zoneName(-364), "zone -364");
 });
 
-test("a contract other than 5 is the error from spec 3.4", () => {
-  assert.throws(() => openQuestie("## X-Contract-Version: 6\n", ""), { message: "QuestieDB contract 6 is not supported (expected 5)." });
-  assert.throws(() => openQuestie("## Title: x\n", ""), { message: "QuestieDB contract none is not supported (expected 5)." });
+test("contract 5, or newer while its src/config.lua still supports 5; otherwise the error from spec 3.4", () => {
+  const config = (oldest: number) => `config.contractVersion = 6\n--- note\nconfig.minSupportedContract = ${oldest}\n`;
+  assert.equal(openQuestie("## X-Contract-Version: 6\n", "", config(1)).name("Quest", 1), undefined);
+  assert.equal(openQuestie("## X-Contract-Version: 6\n", "", config(5)).name("Quest", 1), undefined);
+  assert.throws(() => openQuestie("## X-Contract-Version: 7\n", "", config(6)), { message: "QuestieDB contract 7 no longer supports contract 5 (oldest supported: 6)." });
+  assert.throws(() => openQuestie("## X-Contract-Version: 6\n", ""), { message: "QuestieDB contract 6 no longer supports contract 5 (oldest supported: unknown)." });
+  assert.throws(() => openQuestie("## X-Contract-Version: 4\n", ""), { message: "QuestieDB contract 4 is not supported (expected 5 or newer)." });
+  assert.throws(() => openQuestie("## Title: x\n", ""), { message: "QuestieDB contract none is not supported (expected 5 or newer)." });
 });
 
 test("QuestieDB is read on the first tool call, not at startup", async () => {

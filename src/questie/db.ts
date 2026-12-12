@@ -6,7 +6,8 @@ import { decodeCbor, type CborValue } from "./cbor.ts";
 export type Entity = "Quest" | "Npc" | "Item" | "Object";
 export type Row = { [key: string]: CborValue };
 
-const CONTRACT_VERSION = "5";
+const CONTRACT_VERSION = 5;
+const MIN_SUPPORTED = /^config\.minSupportedContract = (\d+)/m;
 const QUESTIE_DIR = "Interface/AddOns/QuestieDB";
 const NAME_FIELD = 1;
 const CHUNKED = /^~(\d+)~$/;
@@ -37,16 +38,25 @@ export function parseZones(source: string): Map<number, string> {
   return zones;
 }
 
-export function openQuestie(toc: string, zonesSource: string): Questie {
+function checkContract(contract: string | undefined, configSource: string) {
+  const version = Number(contract);
+  if (!(version >= CONTRACT_VERSION)) {
+    throw new Error(`QuestieDB contract ${contract ?? "none"} is not supported (expected ${CONTRACT_VERSION} or newer).`);
+  }
+  if (version === CONTRACT_VERSION) return;
+  const oldest = MIN_SUPPORTED.exec(configSource)?.[1];
+  if (oldest === undefined || Number(oldest) > CONTRACT_VERSION) {
+    throw new Error(`QuestieDB contract ${contract} no longer supports contract ${CONTRACT_VERSION} (oldest supported: ${oldest ?? "unknown"}).`);
+  }
+}
+
+export function openQuestie(toc: string, zonesSource: string, configSource = ""): Questie {
   const stored = new Map<string, string>();
   for (const line of toc.split(/\r?\n/)) {
     const colon = line.indexOf(": ");
     if (line.startsWith("## X-") && colon > 0) stored.set(line.slice(3, colon), line.slice(colon + 2));
   }
-  const contract = stored.get("X-Contract-Version");
-  if (contract !== CONTRACT_VERSION) {
-    throw new Error(`QuestieDB contract ${contract ?? "none"} is not supported (expected ${CONTRACT_VERSION}).`);
-  }
+  checkContract(stored.get("X-Contract-Version"), configSource);
 
   function value(key: string): CborValue | undefined {
     let text = stored.get(key);
@@ -115,7 +125,8 @@ export function questie(): Promise<Questie> {
     const toc = await readFile(tocPath, "utf8").catch(() => {
       throw new Error(`QuestieDB not found: ${tocPath}.`);
     });
-    return openQuestie(toc, await readFile(join(dir, "src/corrections/enum/zones.lua"), "utf8"));
+    const config = await readFile(join(dir, "src/config.lua"), "utf8").catch(() => "");
+    return openQuestie(toc, await readFile(join(dir, "src/corrections/enum/zones.lua"), "utf8"), config);
   })().catch((e) => {
     loading = undefined;
     throw e;
