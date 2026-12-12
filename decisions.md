@@ -86,3 +86,81 @@ Decyzja: tekst odpowiedzi narzędzi i komunikaty błędów są po angielsku.
 Dlaczego: odpowiedź czyta model, a nazwy przedmiotów, questów i NPC w danych są angielskie.
 Odrzucone: polski.
 Źródło: Maciej, „po angielsku”.
+
+## D15 — Kolejność budowy v1 (2026-12-12) · przyjęta
+Decyzja: najpierw addon, potem części serwera niezależne od addona (parser, QuestieDB, ceny, wiki), na końcu narzędzia postaci na zanonimizowanym snapshocie z gry (`test/fixtures/WowMcp.real.lua`); brak snapshotu blokuje narzędzia postaci.
+Odrzucone: serwer w całości na ręcznie napisanym fixturze (addon mógłby nie zostać załadowany w grze przed merge'em).
+Konsekwencje: snapshot z gry wykrył pusty `realm` (D26) i zerowe dane przy wylogowaniu (D27).
+Źródło: plan `.flow/plans/2026-12-12-wow-mcp-v1.md`, zatwierdzony przez Macieja.
+
+## D16 — TypeScript 7 i `node:test` bez builda (2026-12-12) · przyjęta
+Decyzja: TypeScript 7.0.2, `module`/`moduleResolution` `nodenext`, importy względne z rozszerzeniem `.ts` i `rewriteRelativeImportExtensions`, `erasableSyntaxOnly`, `verbatimModuleSyntax`; testy `node --test` na plikach `.ts` uruchamianych bezpośrednio przez Node 24, bez builda i sieci.
+Odrzucone: vitest i jest (nowa zależność), importy `.js` jak w warframe-mcp (nie działają przy uruchamianiu `.ts` bezpośrednio).
+Źródło: plan `.flow/plans/2026-12-12-wow-mcp-v1.md`, zatwierdzony przez Macieja.
+
+## D17 — Dekoder CBOR i parser SavedVariables w repo (2026-12-12) · przyjęta
+Decyzja: oba pisane w repo jako podzbiory z §4.2 i §4.3 speca.
+Odrzucone: `cbor-x` i parser Lua z npm (nowe zależności dla kilkudziesięciu linii).
+Źródło: plan `.flow/plans/2026-12-12-wow-mcp-v1.md`, zatwierdzony przez Macieja.
+
+## D18 — Fixture QuestieDB jako wycięte linie (2026-12-12) · przyjęta
+Decyzja: `test/fixtures/questie/` zawiera dosłownie wycięte linie `## X-…` dla questu 2, NPC 12696, przedmiotu 12360 i ich odwołań, z `scripts/extract-questie-fixture.ts`; listę id encji daje zbiór kluczy `X-<Encja>-<id>-S`, więc nagłówki `IDS` (zlib) nie są czytane.
+Odrzucone: cały plik 18 MB (rozmiar, licencja całości), dekodowanie `IDS` (nikt z niego nie korzysta).
+Źródło: plan `.flow/plans/2026-12-12-wow-mcp-v1.md`, zatwierdzony przez Macieja.
+
+## D19 — Wariant przedmiotu z torby po `bkey` z linku (2026-12-12) · przyjęta
+Kontekst: link „Scaled Leather Belt of the Champion” ma `numBonusIDs` 1 i bonus 12753, a w domu 111 `bkey` 12753 ma `sfx` „of the Champion” dla wielu przedmiotów.
+Decyzja: wiersz ceny przedmiotu z torby to wiersz `/items` z tym samym `id` i `bkey` równym bonus ID z linku połączonym `:` (zero bonusów → `""`); brak takiego wiersza → brak ceny.
+Odrzucone: dopasowanie po `name + " " + sfx` (zależy od tekstu nazwy).
+Źródło: plan `.flow/plans/2026-12-12-wow-mcp-v1.md`, zatwierdzony przez Macieja.
+
+## D20 — Brak `sell` i `bound` w snapshocie (2026-12-12) · przyjęta
+Decyzja: `sell` nil → pozycja poza sumą u vendora, liczona jako pozycja bez ceny u vendora; `bound` nil → `false`, jak w Syndicatorze.
+Źródło: plan `.flow/plans/2026-12-12-wow-mcp-v1.md`, zatwierdzony przez Macieja.
+
+## D21 — `sell` z 11. wartości `C_Item.GetItemInfo` (2026-12-12) · przyjęta
+Kontekst: Auctionator `Source/Constants/ItemInfo.lua` ma `SELL_PRICE = 11` i działa na kliencie 16001.
+Decyzja: addon bierze cenę u vendora z 11. wartości; snapshot z gry ma `sell` 30 dla Lesser Mana Potion.
+Źródło: plan `.flow/plans/2026-12-12-wow-mcp-v1.md`, zatwierdzony przez Macieja.
+
+## D22 — Dom aukcyjny z postaci (2026-12-12) · przyjęta
+Decyzja: `price_check`, `price_history`, `craft_profit`, `inventory_value` i cena w `lookup_item` biorą dom z realmu i frakcji postaci wybranej jak w §3.1; bez snapshotu narzędzia cenowe zwracają błąd `No WowMcp data found…`, a `lookup_item` pokazuje część z QuestieDB i to zdanie zamiast ceny.
+Odrzucone: domyślny dom bez postaci (nowa konfiguracja, której nikt nie zamówił).
+Źródło: plan `.flow/plans/2026-12-12-wow-mcp-v1.md`, zatwierdzony przez Macieja.
+
+## D23 — Progi wieku snapshotu (2026-12-12) · przyjęta
+Decyzja: `N min ago` poniżej 120 minut, `N h ago` poniżej 48 godzin, potem `N days ago`.
+Źródło: plan `.flow/plans/2026-12-12-wow-mcp-v1.md`, zatwierdzony przez Macieja.
+
+## D24 — Cena po nazwie albo id bez wiersza bez sufiksu (2026-12-12) · przyjęta
+Kontekst: 1605 przedmiotów w domu 111 ma tylko wiersze z sufiksem.
+Decyzja: `price_check` i `lookup_item` dla takiego przedmiotu piszą `no unsuffixed listing`, a pod spodem warianty (`sfx`, `mkt`) malejąco po `mkt`, najwyżej 10, i `+N more`; `inventory_value` wycenia egzemplarz z torby tylko `mkt` jego wariantu (D19).
+Odrzucone: sam brak ceny.
+Źródło: sesja vaulta `obsidian-f5` na polecenie Macieja.
+
+## D25 — Pozycje toreb sumowane po `id` i `bkey` (2026-12-12) · przyjęta
+Kontekst: link w Forever zawiera poziom postaci przy skanie, więc ten sam przedmiot z bonusem 12753 ma w `Syndicator.lua` linki z poziomem 32 i 34.
+Decyzja: `get_inventory` i `inventory_value` sumują po `id`, `bkey` (D19) i `bound`; sufiks niesie bonus ID, więc warianty się nie zlewają, a egzemplarz związany i niezwiązany to dwie pozycje.
+Odrzucone: sumowanie po linku (duplikaty jednego przedmiotu).
+Źródło: sesja vaulta `obsidian-f5` na polecenie Macieja; `bound` w kluczu – ruling Task 6.
+
+## D26 — `basics.realm` to etykieta domu z zestawu reguł (2026-12-12) · przyjęta
+Kontekst: Forever ma imiona unikalne w całym regionie; snapshot z gry o 15:39 miał `realm = ""` z `GetRealmName()`. Syndicator (`Tracking/Initialize.lua`) w tym trybie bierze nazwę zestawu reguł z `C_GameRules` i zapisał `PvE`.
+Decyzja: gdy `RegionalUniqueNamesEnabled()`, addon zapisuje etykietę z `/houses`: `Roleplay PvP`, `PvP`, `Roleplay`, `Hardcore` albo `PvE`, według aktywnych reguł; inaczej `GetRealmName()`.
+Odrzucone: `GetNormalizedRealmName()` (pusty tak samo), dopasowanie po polu `ruleset` z `/houses` (zmiana kontraktu serwera bez zysku).
+Konsekwencje: `Hardcore` nie ma domu w `/houses`, więc narzędzia cenowe zwracają błąd z §3.4.
+Źródło: ruling Task 6, snapshot z gry o 15:58 ma `realm = "PvE"`.
+
+## D27 — Addon nie zbiera przy `PLAYER_LOGOUT` (2026-12-12) · przyjęta
+Kontekst: snapshot zapisany o 15:46 po wyjściu z gry miał `money`, `xp`, `xp_max` i poziomy questów równe 0 oraz puste `professions`, `gear` i cele questów; nadpisał dane z `/reload` o 15:39.
+Decyzja: `PLAYER_LOGOUT` nie jest rejestrowany; sekcje zbiera się 1 s po zdarzeniu z §4.1, a gra zapisuje ostatni stan przy `/reload` i wylogowaniu.
+Odrzucone: zbieranie przy `PLAYER_LOGOUT` tylko sekcji oczekujących (przy wyjściu z gry czytają te same puste wartości).
+Konsekwencje: zmiana z ostatniej sekundy przed `/reload` albo wylogowaniem nie trafia do pliku.
+Źródło: Maciej, „akceptuje brak logout”.
+
+## D28 — Kontrakt QuestieDB jako zakres (2026-12-12) · przyjęta
+Kontekst: QuestieDB zaktualizował się w grze do 1.1.13 z `X-Contract-Version: 6` i `config.minSupportedContract = 1`; czytnik dekoduje ten plik bez zmian. `src/api.lua` QuestieDB (ADR 0003 D12) definiuje kontrakt jako zakres: konsument starszego kontraktu działa przy wydaniach, które tylko dodają.
+Decyzja: serwer przyjmuje kontrakt 5 albo nowszy, gdy `config.minSupportedContract` z `src/config.lua` QuestieDB jest ≤ 5.
+Odrzucone: lista 5 i 6 (następne wydanie znów blokuje narzędzia), równość 5.
+Konsekwencje: kontrakt opisuje API w Lua, nie format `.toc`; zmiana formatu bez podbicia kontraktu da błąd dekodowania albo puste wyniki (F7).
+Źródło: Maciej, „1”.
