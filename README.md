@@ -24,8 +24,9 @@ by a human engineer.
 
 - Node.js 24 or newer
 - WoW: Forever installed on the same machine
-- The QuestieDB addon installed (the quest, NPC and item tools read its
-  `QuestieDB_Forever.toc`)
+- The QuestieDB addon, for `lookup_item`, `lookup_quest`, `lookup_npc` and the
+  NPC who takes each quest in `get_quest_log` (the server reads its
+  `QuestieDB_Forever.toc`); the other tools work without it
 
 ## Install the server
 
@@ -43,16 +44,19 @@ directory.
 
 ## Install the addon
 
-With the game closed, link or copy `addon/WowMcp` into the game's addon
-directory:
+1. With the game closed, link `addon/WowMcp` into the game's addon
+   directory:
 
-```sh
-ln -s "$PWD/addon/WowMcp" "$WOW_FOREVER_DIR/Interface/AddOns/WowMcp"
-```
+   ```sh
+   ln -s "$PWD/addon/WowMcp" "$WOW_FOREVER_DIR/Interface/AddOns/WowMcp"
+   ```
 
-If the game does not load the addon through a symbolic link (this can happen
-under Wine), copy the directory instead. Start the game, log in, open your
-bank once if you want bank contents included, and type `/reload`.
+   If the game does not load the addon through a symbolic link (this can
+   happen under Wine), copy the directory instead.
+2. Start the game and log in.
+3. To include bank contents, open your bank once.
+4. Type `/reload`. The game writes the snapshot, and `list_characters`
+   shows the character.
 
 ## Add it to Claude Code
 
@@ -95,8 +99,8 @@ build nor the network.
 ## Data and licenses
 
 [Data by Umbral Market](https://umbralmarket.com/forever). Prices are cached
-in `~/.cache/wow-mcp/umbral/` and each house's price list is downloaded at
-most once every 10 minutes.
+in `$XDG_CACHE_HOME/wow-mcp/umbral/` (by default `~/.cache/wow-mcp/umbral/`),
+and each house's price list is downloaded at most once every 10 minutes.
 
 The code is MIT-licensed (`LICENSE`). The QuestieDB samples in
 `test/fixtures/questie/` are used under GPL-3.0; see the `LICENSE`,
