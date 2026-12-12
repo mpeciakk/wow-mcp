@@ -11,6 +11,15 @@ your log, and rank recipes of a profession by profit.
 All tools are read-only. Character data is as fresh as your last `/reload`
 or logout, because the game writes addon data only then.
 
+## Status
+
+wow-mcp was built mostly for personal use: one player and one Linux machine
+that runs the game under Wine. The default game path and the choice of tools
+follow that setup, and no other setup has been tested.
+
+The code is AI-assisted (written with Claude Code), supervised and reviewed
+by a human engineer.
+
 ## Requirements
 
 - Node.js 24 or newer
@@ -21,7 +30,7 @@ or logout, because the game writes addon data only then.
 ## Install the server
 
 ```sh
-git clone <repository URL> wow-mcp
+git clone https://github.com/mpeciakk/wow-mcp.git
 cd wow-mcp
 npm install
 npm run build
