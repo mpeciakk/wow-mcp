@@ -1,0 +1,5 @@
+## Interface: 16001
+## Title: WowMcp
+## Version: 1.0.0
+## SavedVariablesPerCharacter: WowMcpCharDB
+WowMcp.lua
