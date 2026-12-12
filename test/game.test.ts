@@ -48,6 +48,16 @@ test("a file is read again only when its mtime changes", async () => {
   assert.deepEqual((await readSnapshots(dir))[0], { path, data: { X: 2 } });
 });
 
+test("an unreadable file is a warning for that file, not a failure of all of them", async () => {
+  const other = join(dir, "WTF/Account/123#1/PvE/Ana Other/SavedVariables");
+  mkdirSync(join(other, "WowMcp.lua"), { recursive: true });
+  writeFileSync(join(charDir(), "WowMcp.lua"), "X = 1");
+  const snapshots = await readSnapshots(dir);
+  assert.deepEqual(snapshots[0], { path: join(charDir(), "WowMcp.lua"), data: { X: 1 } });
+  assert.equal(snapshots[1].path, join(other, "WowMcp.lua"));
+  assert.match((snapshots[1] as { error: string }).error, /EISDIR/);
+});
+
 test("oversized and broken files become errors, not exceptions", async () => {
   const other = join(dir, "WTF/Account/123#1/PvE/Ana Other/SavedVariables");
   mkdirSync(other, { recursive: true });

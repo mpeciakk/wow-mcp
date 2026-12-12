@@ -68,9 +68,8 @@ w snapshocie tylko wtedy, gdy postać otworzyła bank przed `/reload`
 
 Dom aukcyjny postaci wynika z jej realmu i frakcji: `basics.realm` porównany bez
 rozróżniania wielkości liter z `sets[].label` z `/houses`, frakcja `Alliance` →
-`alliance`, `Horde` → `horde`. Forever ma imiona unikalne w całym regionie,
-więc `GetRealmName()` zwraca pusty napis, a addon zapisuje w `realm` etykietę
-zestawu reguł zgodną z `/houses` (D26). Przykład z `pc`: realm `PvE`,
+`alliance`, `Horde` → `horde`. Addon zapisuje w `realm` etykietę zestawu reguł
+zgodną z `/houses` (D26). Przykład z `pc`: realm `PvE`,
 `Alliance` → set `B`, dom `111` (snapshot z gry, 2026-12-12). Narzędzia cenowe
 biorą parametr `character?` tylko po to, żeby wybrać dom (D22); bez żadnego
 snapshotu zwracają błąd `No WowMcp data found…`. Odpowiedź narzędzia cenowego
@@ -156,8 +155,11 @@ Narzędzie z błędem zwraca `isError: true` i jedno zdanie:
 | to samo, cache brak | `Umbral Market unavailable (<status>) and no cached prices.` |
 | wiki nie odpowiada | `warcraft.wiki.gg unavailable (<status>).` |
 
-`<status>` to `HTTP <kod>`, `timeout` albo `network error`; dla wiki także
-`API error <kod>`, gdy MediaWiki zwraca `error` przy HTTP 200.
+`<status>` to `HTTP <kod>`, `timeout` albo `network error`; dla Umbral Market
+także `invalid response` (odpowiedź 200 bez pól endpointu, cache zostaje), dla
+wiki `API error <kod>`, gdy MediaWiki zwraca `error` przy HTTP 200. Nieznana
+profesja (HTTP 400 z `/recipes`) to `No recipes for profession "<p>".` z §3.2.
+Narzędzia cenowe bez pliku QuestieDB szukają nazw tylko w `/items`.
 
 ## 4. Kontrakty zewnętrzne
 
@@ -187,9 +189,8 @@ Addon zbiera sekcje przy zdarzeniach, poza walką, jak Sylvanai (§7 F1):
 | `bank` | `BANKFRAME_OPENED`; przy otwartym banku `PLAYERBANKSLOTS_CHANGED`, `BAG_UPDATE` dla zakładek banku i `GET_ITEM_INFO_RECEIVED`; `BANKFRAME_CLOSED` zapisuje oczekującą zmianę od razu |
 | wszystkie poza `bank` | `PLAYER_REGEN_ENABLED` (koniec walki) |
 
-Zdarzenie oznacza sekcje, a addon zbiera je 1 s później (`C_Timer.After`), bo
-`QUEST_LOG_UPDATE` i `BAG_UPDATE` przychodzą seriami. `PLAYER_LOGOUT` nie jest
-rejestrowany: przy wyjściu z gry API zwraca zera i puste listy (D27). Torby to
+Zdarzenie oznacza sekcje, a addon zbiera je 1 s później (`C_Timer.After`).
+`PLAYER_LOGOUT` nie jest rejestrowany (D27). Torby to
 `Enum.BagIndex` 0–4 i `ReagentBag`, bank to zakładki
 `Enum.BagIndex.CharacterBankTab_1`…`_9`; profesje to
 `C_SkillInfo.GetSkillLineInfoByID` dla 12 id profesji.
@@ -265,8 +266,7 @@ addon Sylvanai (MIT, `addon/Sylvanai/{Character,Gear,Items,Quests}.lua`).
   `ASHENVALE` → „Ashenvale” (podkreślenia na spacje, wielka litera na początku
   słowa); id ujemne i nieznane → `zone <id>` (§7 F6).
 - Kontrakt: `## X-Contract-Version` 5 albo nowszy, jeśli
-  `config.minSupportedContract` z `src/config.lua` QuestieDB jest ≤ 5 (D28);
-  QuestieDB 1.1.13 (kontrakt 6, minimum 1) sprawdzony 2026-12-12.
+  `config.minSupportedContract` z `src/config.lua` QuestieDB jest ≤ 5 (D28).
 
 Dekoder CBOR obsługuje typy główne 0–5 i 7 (bez tagów); `test/questie.test.ts`
 dekoduje próbkę wyciętą z prawdziwego pliku.

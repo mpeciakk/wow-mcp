@@ -12,6 +12,9 @@ const MIN_REFETCH_S = 600;
 export type Cached<T> = { body: T; note?: string };
 type Entry = { url: string; fetchedAt: number; body: unknown };
 type Expiry = (body: any, fetchedAt: number) => number;
+type Valid = (body: any) => boolean;
+const INVALID = "invalid response";
+const UNKNOWN_PROFESSION = "HTTP 400";
 
 export type Houses = { sets: { set: string; label: string; houses: Record<string, number> }[]; updated: number };
 export type Items = { house: number; ts: number; fields: string[]; rows: unknown[][] };
@@ -49,37 +52,51 @@ async function writeEntry(path: string, entry: Entry) {
 
 const inFlight = new Map<string, Promise<Cached<unknown>>>();
 
-function get<T>(path: string, expiry: Expiry): Promise<Cached<T>> {
+function get<T>(path: string, expiry: Expiry, valid: Valid): Promise<Cached<T>> {
   const url = `${BASE_URL}/${path}`;
   let request = inFlight.get(url);
   if (!request) {
-    request = load(url, expiry).finally(() => inFlight.delete(url));
+    request = load(url, expiry, valid).finally(() => inFlight.delete(url));
     inFlight.set(url, request);
   }
   return request as Promise<Cached<T>>;
 }
 
-async function load(url: string, expiry: Expiry): Promise<Cached<unknown>> {
+async function load(url: string, expiry: Expiry, valid: Valid): Promise<Cached<unknown>> {
   const file = cachePath(url);
   const cached = await readEntry(file);
   if (cached && nowS() < expiry(cached.body, cached.fetchedAt)) return { body: cached.body };
   const result = await fetchJson(url);
-  if ("body" in result) {
+  if ("body" in result && valid(result.body)) {
     await writeEntry(file, { url, fetchedAt: nowS(), body: result.body });
     return { body: result.body };
   }
-  if (!cached) throw new Error(`Umbral Market unavailable (${result.status}) and no cached prices.`);
+  const status = "status" in result ? result.status : INVALID;
+  if (!cached) throw Object.assign(new Error(`Umbral Market unavailable (${status}) and no cached prices.`), { status });
   return {
     body: cached.body,
-    note: `Prices from cache, fetched ${formatTime(cached.fetchedAt)}; Umbral Market returned ${result.status}.`,
+    note: `Prices from cache, fetched ${formatTime(cached.fetchedAt)}; Umbral Market returned ${status}.`,
   };
 }
 
+const isArray = Array.isArray;
+
 export const umbral = {
-  houses: (region: string) => get<Houses>(`houses?region=${region}`, (body, at) => publishedExpiry(body.updated, at)),
+  houses: (region: string) =>
+    get<Houses>(`houses?region=${region}`, (body, at) => publishedExpiry(body.updated, at), (body) => isArray(body?.sets) && typeof body.updated === "number"),
   items: (region: string, set: string, faction: string) =>
-    get<Items>(`items?region=${region}&set=${set}&faction=${faction}`, (body, at) => publishedExpiry(body.ts, at)),
+    get<Items>(
+      `items?region=${region}&set=${set}&faction=${faction}`,
+      (body, at) => publishedExpiry(body.ts, at),
+      (body) => isArray(body?.fields) && isArray(body.rows) && typeof body.ts === "number",
+    ),
   history: (id: number, region: string, house: number, period: string) =>
-    get<History>(`history/${id}?region=${region}&house=${house}&period=${period}`, (_, at) => at + HOUR_S),
-  recipes: (profession: string) => get<Recipes>(`recipes?profession=${encodeURIComponent(profession)}`, (_, at) => at + DAY_S),
+    get<History>(`history/${id}?region=${region}&house=${house}&period=${period}`, (_, at) => at + HOUR_S, (body) => isArray(body?.fields) && isArray(body.points)),
+  recipes: (profession: string) =>
+    get<Recipes>(`recipes?profession=${encodeURIComponent(profession)}`, (_, at) => at + DAY_S, (body) => isArray(body?.recipes)).catch(
+      (e): Cached<Recipes> => {
+        if (e.status === UNKNOWN_PROFESSION) return { body: { recipes: [] } };
+        throw e;
+      },
+    ),
 };

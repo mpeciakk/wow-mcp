@@ -5,7 +5,7 @@ import { loadCharacters, selectCharacter } from "../game/characters.ts";
 import { bankItems, groupItems, NO_BANK, snapshotLine, type Position } from "./character.ts";
 import { region } from "../game/files.ts";
 import { ATTRIBUTION, craftProfits, describePrice, findHouse, itemLink, itemName, noItemText, positionValue, priceRows, resolveItem, rowFor, type PriceRow } from "../pricing.ts";
-import { questie } from "../questie/db.ts";
+import { questie, type Questie } from "../questie/db.ts";
 import { umbral } from "../umbral/client.ts";
 
 const MAX_ITEMS = 50;
@@ -19,7 +19,7 @@ export async function market(characterQuery?: string) {
   const basics = selected.db.basics ?? {};
   const reg = await region(dir);
   const houses = await umbral.houses(reg);
-  const house = findHouse(houses.body, String(basics.realm), String(basics.faction));
+  const house = findHouse(houses.body, String(basics.realm ?? ""), String(basics.faction));
   const items = await umbral.items(reg, house.set, house.faction);
   return {
     character: selected,
@@ -53,11 +53,16 @@ export function inventoryValueLines(positions: Position[], byId: Map<number, Pri
 
 export const priceFooter = (notes: string[]) => [...notes, ATTRIBUTION].join("\n");
 
+export function exactItemIds(db: Questie, query: string): number[] {
+  const q = query.trim().toLowerCase();
+  return db.search("Item", q, Infinity).filter((id) => db.name("Item", id)?.toLowerCase() === q);
+}
+
 async function questieNames() {
-  const db = await questie();
+  const db = await questie().catch(() => undefined);
   return {
-    exact: (q: string) => db.search("Item", q, Infinity).filter((id) => db.name("Item", id)?.toLowerCase() === q.toLowerCase()),
-    name: (id: number) => db.name("Item", id),
+    exact: (q: string) => (db ? exactItemIds(db, q) : []),
+    name: (id: number) => db?.name("Item", id),
   };
 }
 

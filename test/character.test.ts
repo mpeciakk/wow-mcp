@@ -106,6 +106,19 @@ test("inventory_value: AH and vendor sums, bound items only at a vendor, sell ni
   ]);
 });
 
+test("a stack without sell does not hide the sell of another stack of the same item, in either order", () => {
+  const stacks: LuaValue[] = [
+    { id: 785, link: "|Hitem:785::::::::34:1489:::::::::|h[Mageroyal]|h", count: 2, bound: false },
+    { id: 785, link: "|Hitem:785::::::::34:1489:::::::::|h[Mageroyal]|h", count: 3, bound: false, sell: 10 },
+  ];
+  for (const order of [stacks, [...stacks].reverse()]) {
+    assert.deepEqual(
+      groupItems(order).map((p) => [p.count, p.sell]),
+      [[5, 10]],
+    );
+  }
+});
+
 const SCHEMA: Record<string, Record<string, string>> = {
   basics: { name: "string", realm: "string", level: "number", class: "string", race: "string", faction: "string", xp: "number", xp_max: "number", rested_xp: "number?", money: "number" },
   professions: { name: "string", rank: "number", max_rank: "number" },

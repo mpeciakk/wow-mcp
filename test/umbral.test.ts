@@ -78,6 +78,21 @@ test("HTTP error or network failure without a cache is the error from spec 3.4",
   await assert.rejects(umbral.houses("eu"), { message: "Umbral Market unavailable (network error) and no cached prices." });
 });
 
+test("a 200 response without the endpoint's fields keeps the cached prices", async () => {
+  await umbral.items("eu", "B", "alliance");
+  now(TS + 7200);
+  reply = () => Response.json({ error: "maintenance" });
+  const result = await umbral.items("eu", "B", "alliance");
+  assert.equal(result.body.rows.length, items.rows.length);
+  assert.equal(result.note, `Prices from cache, fetched ${formatTime(TS + 60)}; Umbral Market returned invalid response.`);
+  assert.equal(JSON.parse(readFileSync(itemsFile(), "utf8")).body.rows.length, items.rows.length);
+});
+
+test("an unknown profession (HTTP 400) is no recipes, not an outage", async () => {
+  reply = () => Response.json({ error: "unknown profession: one of alchemy" }, { status: 400 });
+  assert.deepEqual((await umbral.recipes("foo")).body, { recipes: [] });
+});
+
 test("a cache file that does not parse counts as no cache", async () => {
   await umbral.items("eu", "B", "alliance");
   writeFileSync(itemsFile(), "{ broken");

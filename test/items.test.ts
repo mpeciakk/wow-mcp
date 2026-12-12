@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { noItemText, priceRows, resolveItem } from "../src/pricing.ts";
 import { openQuestie } from "../src/questie/db.ts";
+import { exactItemIds } from "../src/tools/prices.ts";
 
 const read = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8");
 const byId = priceRows(JSON.parse(read("umbral/items.json")));
 const db = openQuestie(read("questie/QuestieDB_Forever.toc"), read("questie/zones.lua"));
-const questieExact = (q: string) => db.search("Item", q, Infinity).filter((id) => db.name("Item", id)?.toLowerCase() === q.toLowerCase());
+const questieExact = (q: string) => exactItemIds(db, q);
 
 test("a number is an id", () => {
   assert.deepEqual(resolveItem(" 12360 ", byId, questieExact), [12360]);

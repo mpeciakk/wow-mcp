@@ -40,7 +40,10 @@ export function groupItems(items: LuaValue | undefined): Position[] {
     const bound = item.bound === true;
     const key = `${id}:${bkey}:${bound}`;
     const group = groups.get(key);
-    if (group) group.count += num(item.count) ?? 1;
+    if (group) {
+      group.count += num(item.count) ?? 1;
+      group.sell ??= num(item.sell);
+    }
     else groups.set(key, { id, bkey, name: linkName(link, id), link, count: num(item.count) ?? 1, bound, sell: num(item.sell) });
   }
   return [...groups.values()];

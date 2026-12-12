@@ -119,6 +119,9 @@ local function load()
   }
   C_Container = {
     GetContainerNumSlots = api("GetContainerNumSlots", function(bag)
+      if game.failingBag == bag then
+        error("GetContainerNumSlots failed for bag " .. bag)
+      end
       return game.slots[bag] and game.slots[bag].size or 0
     end),
     GetContainerItemInfo = api("GetContainerItemInfo", function(bag, slot)
@@ -388,6 +391,25 @@ tests["realm: Umbral Market house label from the ruleset when realm names are re
   fire("PLAYER_ENTERING_WORLD")
   runTimers()
   check("realm when the ruleset cannot be read", WowMcpCharDB.basics.realm, nil)
+end
+
+tests["a bag or bank tab that cannot be read keeps the previous section, not a partial one"] = function()
+  login()
+  game.slots[FIRST_BANK_TAB] = { size = 4, items = { [1] = itemInfo(2589, 20, false) } }
+  game.slots[FIRST_BANK_TAB + 1] = { size = 4, items = { [1] = itemInfo(785, 3, false) } }
+  fire("BANKFRAME_OPENED")
+  runTimers()
+  check("bank before", #WowMcpCharDB.bank.items, 2)
+  local before = copy(WowMcpCharDB)
+  game.gen = 2
+  game.now = game.now + 60
+  game.failingBag = FIRST_BANK_TAB + 1
+  fire("PLAYERBANKSLOTS_CHANGED", 1)
+  runTimers()
+  game.failingBag = REAGENT_BAG
+  fire("BAG_UPDATE_DELAYED")
+  runTimers()
+  check("bank and bags", { WowMcpCharDB.bank, WowMcpCharDB.bags }, { before.bank, before.bags })
 end
 
 tests["saved data of another version is replaced"] = function()

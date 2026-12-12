@@ -42,12 +42,16 @@ export async function readSnapshots(dir: string): Promise<Snapshot[]> {
   return Promise.all(
     paths.sort().map(async (relative) => {
       const path = join(dir, relative);
-      const { mtimeMs, size } = await stat(path);
-      const cached = parsed.get(path);
-      if (cached?.mtimeMs === mtimeMs) return cached.snapshot;
-      const snapshot = await readSnapshot(path, size);
-      parsed.set(path, { mtimeMs, snapshot });
-      return snapshot;
+      try {
+        const { mtimeMs, size } = await stat(path);
+        const cached = parsed.get(path);
+        if (cached?.mtimeMs === mtimeMs) return cached.snapshot;
+        const snapshot = await readSnapshot(path, size);
+        parsed.set(path, { mtimeMs, snapshot });
+        return snapshot;
+      } catch (e) {
+        return { path, error: e instanceof Error ? e.message : String(e) };
+      }
     }),
   );
 }

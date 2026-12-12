@@ -82,7 +82,10 @@ end
 local function scanContainers(bags)
   local items, scanned = {}, false
   for _, bag in ipairs(bags) do
-    local slots = call(C_Container.GetContainerNumSlots, bag)
+    local ok, slots = pcall(C_Container.GetContainerNumSlots, bag)
+    if not ok then
+      return items, false
+    end
     if type(slots) == "number" and slots > 0 then
       scanned = true
       for slot = 1, slots do
