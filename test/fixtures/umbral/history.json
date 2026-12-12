@@ -1,0 +1,57 @@
+{
+ "region": "eu",
+ "item": 12360,
+ "house": 111,
+ "bkey": "",
+ "period": "24h",
+ "res": "1h",
+ "fields": [
+  "ts",
+  "minp",
+  "mkt",
+  "med",
+  "qty"
+ ],
+ "points": [
+  [
+   1797001200,
+   276500,
+   277489,
+   295099,
+   310
+  ],
+  [
+   1797004800,
+   269622,
+   269900,
+   278995,
+   470
+  ],
+  [
+   1797008400,
+   273916,
+   274154,
+   278996,
+   388
+  ],
+  [
+   1797012000,
+   268339,
+   270461,
+   276500,
+   486
+  ],
+  [
+   1797015600,
+   264998,
+   267529,
+   276500,
+   456
+  ]
+ ],
+ "credit": "Data by Umbral Market",
+ "home": "https://umbralmarket.com/forever",
+ "url": "https://umbralmarket.com/forever/item/12360",
+ "attribution": "Required: wherever these prices are shown, show a visible link \"Data by Umbral Market\" to https://umbralmarket.com/forever (HTML: <a href=\"https://umbralmarket.com/forever\">Data by Umbral Market</a>). Free to use on that condition.",
+ "terms": "https://umbralmarket.com/forever/developers#terms"
+}

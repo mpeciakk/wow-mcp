@@ -15,6 +15,12 @@ export function formatMoney(copper: number): string {
   return (copper < 0 ? "-" : "") + shown.join(" ");
 }
 
+export function formatTime(unixSeconds: number): string {
+  const d = new Date(unixSeconds * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function formatAge(seconds: number): string {
   const minutes = Math.floor(Math.max(0, seconds) / 60);
   if (minutes < MINUTES_SHOWN_BELOW) return `${minutes} min ago`;

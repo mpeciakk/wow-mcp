@@ -1,0 +1,84 @@
+{
+ "attribution": "Required: wherever these prices are shown, show a visible link \"Data by Umbral Market\" to https://umbralmarket.com/forever (HTML: <a href=\"https://umbralmarket.com/forever\">Data by Umbral Market</a>). Free to use on that condition.",
+ "credit": "Data by Umbral Market",
+ "home": "https://umbralmarket.com/forever",
+ "item_url": "https://umbralmarket.com/forever/item/{id}",
+ "n": 3,
+ "professions": {
+  "alchemy": "Alchemy",
+  "enchanting": "Enchanting"
+ },
+ "recipes": [
+  {
+   "grey": 100,
+   "name": "Blackmouth Oil",
+   "product": 6370,
+   "profession": "alchemy",
+   "qty": 1,
+   "reagents": [
+    [
+     6358,
+     2
+    ],
+    [
+     3371,
+     1
+    ]
+   ],
+   "recipe": 4393,
+   "skill": null,
+   "spell": 7836,
+   "taught_by": [],
+   "yellow": 80
+  },
+  {
+   "grey": 185,
+   "name": "Lesser Mana Potion",
+   "product": 3385,
+   "profession": "alchemy",
+   "qty": 1,
+   "reagents": [
+    [
+     785,
+     1
+    ],
+    [
+     3820,
+     1
+    ],
+    [
+     3371,
+     1
+    ]
+   ],
+   "recipe": 1816,
+   "skill": null,
+   "spell": 3173,
+   "taught_by": [],
+   "yellow": 145
+  },
+  {
+   "grey": 300,
+   "name": "Enchant 2H Weapon - Greater Impact",
+   "product": null,
+   "profession": "enchanting",
+   "qty": null,
+   "reagents": [
+    [
+     11178,
+     1
+    ],
+    [
+     11176,
+     1
+    ]
+   ],
+   "recipe": 7679,
+   "skill": null,
+   "spell": 13937,
+   "taught_by": [],
+   "yellow": 260
+  }
+ ],
+ "terms": "https://umbralmarket.com/forever/developers#terms"
+}

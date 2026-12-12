@@ -1,7 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { CborValue } from "../questie/cbor.ts";
+import { describePrice, itemName } from "../pricing.ts";
 import { questie, type Entity, type Questie } from "../questie/db.ts";
+import { market, priceFooter } from "./prices.ts";
 
 const QUEST = { startedBy: 2, finishedBy: 3, requiredLevel: 4, level: 5, objectivesText: 8, preQuestGroup: 12, preQuestSingle: 13, zoneOrSort: 17, nextQuestInChain: 22 };
 const NPC = { minLevel: 4, maxLevel: 5, spawns: 7, zoneID: 9, questStarts: 10, questEnds: 11, subName: 14 };
@@ -132,6 +134,17 @@ export function lookup(db: Questie, entity: "Quest" | "Npc" | "Item", query: str
   return found.map((id) => describe(db, id)).join("\n\n");
 }
 
+async function withPrices(db: Questie, ids: number[]): Promise<string | undefined> {
+  if (ids.length === 0) return undefined;
+  try {
+    const m = await market();
+    const blocks = ids.map((id) => `${describeItem(db, id)}\n${describePrice(m.byId, id, itemName(m.byId, id, db.name("Item", id)))}`);
+    return [...blocks, priceFooter(m.notes)].join("\n\n");
+  } catch (e) {
+    return [...ids.map((id) => describeItem(db, id)), e instanceof Error ? e.message : String(e)].join("\n\n");
+  }
+}
+
 const lookupInput = {
   query: z.string().min(1).describe("Name or id"),
   limit: z.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
@@ -141,11 +154,13 @@ export function registerKnowledgeTools(server: McpServer) {
   const tools = [
     ["lookup_quest", "Quest", "Quest from QuestieDB: level, zone, who starts and ends it, objectives, prerequisites, next quest in chain."],
     ["lookup_npc", "Npc", "NPC from QuestieDB: level, title, zone, up to 3 spawn points, quests started and ended."],
-    ["lookup_item", "Item", "Item from QuestieDB: item level, required level, drops, vendors, related quests."],
+    ["lookup_item", "Item", "Item from QuestieDB: item level, required level, drops, vendors, related quests; auction house price from the latest character's house."],
   ] as const;
   for (const [name, entity, description] of tools) {
-    server.registerTool(name, { description, inputSchema: lookupInput }, async ({ query, limit }) => ({
-      content: [{ type: "text", text: lookup(await questie(), entity, query, limit) }],
-    }));
+    server.registerTool(name, { description, inputSchema: lookupInput }, async ({ query, limit }) => {
+      const db = await questie();
+      const found = entity === "Item" ? await withPrices(db, db.search("Item", query, limit)) : undefined;
+      return { content: [{ type: "text", text: found ?? lookup(db, entity, query, limit) }] };
+    });
   }
 }
