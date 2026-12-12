@@ -1,7 +1,6 @@
 import { glob, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { ToolError } from "../errors.ts";
 import { parseSavedVariables, SavedVariablesError, type LuaValue } from "./savedvariables.ts";
 
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -15,7 +14,7 @@ const parsed = new Map<string, { mtimeMs: number; snapshot: Snapshot }>();
 export async function gameDir(): Promise<string> {
   const dir = process.env.WOW_FOREVER_DIR || DEFAULT_GAME_DIR;
   const info = await stat(dir).catch(() => null);
-  if (!info?.isDirectory()) throw new ToolError(`WoW Forever directory not found: ${dir}. Set WOW_FOREVER_DIR.`);
+  if (!info?.isDirectory()) throw new Error(`WoW Forever directory not found: ${dir}. Set WOW_FOREVER_DIR.`);
   return dir;
 }
 
@@ -23,7 +22,7 @@ export async function region(dir: string): Promise<string> {
   const path = join(dir, "WTF", "Config.wtf");
   const config = await readFile(path, "utf8").catch(() => "");
   const portal = /^SET portal "([^"]+)"/m.exec(config);
-  if (!portal) throw new ToolError(`No SET portal line in ${path}.`);
+  if (!portal) throw new Error(`No SET portal line in ${path}.`);
   return portal[1].toLowerCase();
 }
 
