@@ -1,4 +1,4 @@
 .claude/worktrees/
 node_modules/
 dist/
-.flow/run/
+.flow/
